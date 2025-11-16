@@ -1,0 +1,168 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                Int      @id @default(autoincrement())
+  email             String   @unique
+  username          String   @unique
+  name              String
+  password          String
+  geographicalLocation String? @map("geographical_location")
+  role              String   @default("student") // 'admin' | 'student'
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  examsCreated    Exam[]           @relation("ExamCreator")
+  quizAttempts    QuizAttempt[]
+  enrollments     Enrollment[]
+  purchases       CoursePurchase[]
+  competitionParts CompetitionParticipant[]
+  pageAnalytics   PageAnalytic[]
+
+  @@map("users")
+}
+
+model Exam {
+  id          Int      @id @default(autoincrement())
+  name        String
+  fileName    String   @map("file_name")
+  status      String   @default("draft") // 'draft' | 'published' | 'processing'
+  createdBy   Int      @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  creator     User         @relation("ExamCreator", fields: [createdBy], references: [id])
+  questions   Question[]
+  quizAttempts QuizAttempt[]
+
+  @@map("exams")
+}
+
+model Question {
+  id             Int      @id @default(autoincrement())
+  examId         Int      @map("exam_id")
+  questionText   String   @map("question_text")
+  questionNumber Int      @map("question_number")
+  difficulty     String   @default("medium") // 'easy' | 'medium' | 'hard'
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  // Relations
+  exam           Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  options        QuestionOption[]
+  studentResponses StudentResponse[]
+
+  @@map("questions")
+}
+
+model QuestionOption {
+  id          Int      @id @default(autoincrement())
+  questionId  Int      @map("question_id")
+  optionText  String   @map("option_text")
+  optionNumber Int     @map("option_number")
+  isCorrect   Boolean  @default(false) @map("is_correct")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  question    Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  responses   StudentResponse[]
+
+  @@map("question_options")
+}
+
+model QuizAttempt {
+  id              Int      @id @default(autoincrement())
+  examId          Int      @map("exam_id")
+  studentId       Int      @map("student_id")
+  score           Float?
+  correctAnswers  Int?     @map("correct_answers")
+  totalQuestions  Int?     @map("total_questions")
+  durationSeconds Int      @map("duration_seconds")
+  attemptedAt     DateTime @default(now()) @map("attempted_at")
+  submittedAt     DateTime? @map("submitted_at")
+
+  // Relations
+  exam            Exam             @relation(fields: [examId], references: [id])
+  student         User             @relation(fields: [studentId], references: [id])
+  responses       StudentResponse[]
+
+  @@map("quiz_attempts")
+}
+
+model StudentResponse {
+  id               Int      @id @default(autoincrement())
+  quizAttemptId    Int      @map("quiz_attempt_id")
+  questionId       Int      @map("question_id")
+  selectedOptionId Int      @map("selected_option_id")
+  isCorrect        Boolean  @map("is_correct")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  // Relations
+  quizAttempt      QuizAttempt    @relation(fields: [quizAttemptId], references: [id], onDelete: Cascade)
+  question         Question       @relation(fields: [questionId], references: [id])
+  selectedOption   QuestionOption @relation(fields: [selectedOptionId], references: [id])
+
+  @@map("student_responses")
+}
+
+model Enrollment {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  courseId   Int      @map("course_id")
+  enrolledAt DateTime @default(now()) @map("enrolled_at")
+
+  // Relations
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@map("enrollments")
+}
+
+model CoursePurchase {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  courseId    Int      @map("course_id")
+  price       Float
+  purchasedAt DateTime @default(now()) @map("purchased_at")
+
+  // Relations
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@map("course_purchases")
+}
+
+model CompetitionParticipant {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  // Relations
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("competition_participants")
+}
+
+model PageAnalytic {
+  id         Int      @id @default(autoincrement())
+  userId     Int?     @map("user_id")
+  pageName   String   @map("page_name")
+  visitDate  DateTime @default(now()) @map("visit_date")
+  visitCount Int      @default(1) @map("visit_count")
+
+  // Relations
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@unique([userId, pageName, visitDate])
+  @@map("page_analytics")
+}
+
+
