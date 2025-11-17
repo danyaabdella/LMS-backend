@@ -14,7 +14,7 @@ export class AnalyticsController {
 
   @Get('dashboard')
   async getDashboard() {
-    return await this.analyticsService.getDashboardDataWithGeography();
+    return await this.analyticsService.getDashboardData();
   }
 
   @Post('track')

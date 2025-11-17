@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseMCQFile, validateMCQ } from '../../utils/fileParser';
 import { Express } from 'express';
@@ -7,19 +7,10 @@ import { Express } from 'express';
 export class ExamService {
   constructor(private prisma: PrismaService) {}
 
-  /**
-   * Get all exams with question counts
-   */
   async getAllExams() {
     const exams = await this.prisma.exam.findMany({
-      include: {
-        _count: {
-          select: { questions: true },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      include: { _count: { select: { questions: true } } },
+      orderBy: { createdAt: 'desc' },
     });
 
     return exams.map((exam) => ({
@@ -32,22 +23,12 @@ export class ExamService {
     }));
   }
 
-  /**
-   * Upload and parse MCQ file
-   */
   async uploadExam(file: Express.Multer.File, examName: string, createdBy: number) {
-    if (!file || !examName) {
-      throw new BadRequestException('File and exam name are required');
-    }
+    if (!file || !examName) throw new BadRequestException('File and exam name required');
 
-    // Parse file
     const parsed = await parseMCQFile(file);
+    if (!validateMCQ(parsed)) throw new BadRequestException('Invalid MCQ format');
 
-    if (!validateMCQ(parsed)) {
-      throw new BadRequestException('Invalid MCQ format');
-    }
-
-    // Create exam in database
     const exam = await this.prisma.exam.create({
       data: {
         name: examName,
@@ -57,7 +38,6 @@ export class ExamService {
       },
     });
 
-    // Insert questions and options
     for (let i = 0; i < parsed.questions.length; i++) {
       const q = parsed.questions[i];
 
@@ -68,40 +48,52 @@ export class ExamService {
           questionNumber: i + 1,
           difficulty: 'medium',
           options: {
-            create: q.options.map((option, index) => ({
+            create: q.options.map((option, idx) => ({
               optionText: option,
-              optionNumber: index,
-              isCorrect: index === q.correctAnswer,
+              optionNumber: idx,
+              isCorrect: idx === q.correctAnswer,
             })),
           },
         },
       });
     }
 
-    // Update exam status to published
     await this.prisma.exam.update({
       where: { id: exam.id },
       data: { status: 'published' },
     });
 
-    return {
-      success: true,
-      examId: exam.id,
-      questionCount: parsed.questions.length,
-    };
+    return { success: true, examId: exam.id, questionCount: parsed.questions.length };
+  }
+
+  // UPDATE EXAM
+  async updateExam(id: number, data: { name?: string }) {
+    const exam = await this.prisma.exam.findUnique({ where: { id } });
+    if (!exam) throw new NotFoundException('Exam not found');
+
+    return this.prisma.exam.update({
+      where: { id },
+      data,
+    });
+  }
+
+  // DELETE EXAM
+  async deleteExam(id: number) {
+    const exam = await this.prisma.exam.findUnique({ where: { id } });
+    if (!exam) throw new NotFoundException('Exam not found');
+
+    // Delete options → questions → exam
+    await this.prisma.questionOption.deleteMany({
+      where: { question: { examId: id } },
+    });
+
+    await this.prisma.question.deleteMany({ where: { examId: id } });
+
+    await this.prisma.exam.delete({ where: { id } });
+
+    return { success: true };
   }
 }
-
-
-
-
-
-
-
-
-
-
-
 
 
 

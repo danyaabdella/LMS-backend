@@ -2,6 +2,9 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
+  Delete,
+  Param,
   UseInterceptors,
   UploadedFile,
   Body,
@@ -9,15 +12,14 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Express } from 'express';
-import { ExamService } from './exam.service';
 import { memoryStorage } from 'multer';
+import { ExamService } from './exam.service';
 
 const allowedMimeTypes = [
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
-  'application/msword', // .doc
-  'application/pdf', // .pdf
-  'text/plain', // .txt
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+  'application/pdf',
+  'text/plain',
 ];
 
 @Controller('exams')
@@ -34,20 +36,10 @@ export class ExamController {
     FileInterceptor('file', {
       storage: memoryStorage(),
       fileFilter: (req, file, cb) => {
-        if (allowedMimeTypes.includes(file.mimetype)) {
-          cb(null, true);
-        } else {
-          cb(
-            new BadRequestException(
-              'Invalid file type. Only .doc, .docx, .pdf, and .txt files are allowed.',
-            ),
-            false,
-          );
-        }
+        if (allowedMimeTypes.includes(file.mimetype)) cb(null, true);
+        else cb(new BadRequestException('Invalid file type'), false);
       },
-      limits: {
-        fileSize: 10 * 1024 * 1024, // 10MB limit
-      },
+      limits: { fileSize: 10 * 1024 * 1024 },
     }),
   )
   async uploadExam(
@@ -55,19 +47,19 @@ export class ExamController {
     @Body('examName') examName: string,
     @Body('userId', ParseIntPipe) userId: number,
   ) {
-    if (!file) {
-      throw new BadRequestException('File is required');
-    }
+    return this.examService.uploadExam(file, examName, userId);
+  }
 
-    if (!examName) {
-      throw new BadRequestException('Exam name is required');
-    }
+  @Patch(':id')
+  async updateExam(
+    @Param('id', ParseIntPipe) id: number,
+    @Body('name') name: string,
+  ) {
+    return this.examService.updateExam(id, { name });
+  }
 
-    if (!userId || isNaN(userId)) {
-      throw new BadRequestException('Valid user ID is required');
-    }
-
-    return await this.examService.uploadExam(file, examName, userId);
+  @Delete(':id')
+  async deleteExam(@Param('id', ParseIntPipe) id: number) {
+    return this.examService.deleteExam(id);
   }
 }
-

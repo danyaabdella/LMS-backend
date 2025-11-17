@@ -1,24 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ExamController } from './exam.controller';
 import { ExamService } from './exam.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
   controllers: [ExamController],
-  providers: [ExamService],
-  exports: [ExamService],
+  providers: [ExamService, PrismaService],
 })
 export class ExamModule {}
-
-
-
-
-
-
-
-
-
-
-
 
 
 

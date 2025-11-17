@@ -11,15 +11,15 @@ datasource db {
 }
 
 model User {
-  id                Int      @id @default(autoincrement())
-  email             String   @unique
-  username          String   @unique
-  name              String
-  password          String
+  id                   Int      @id @default(autoincrement())
+  email                String   @unique
+  username             String   @unique
+  name                 String
+  password             String
   geographicalLocation String? @map("geographical_location")
-  role              String   @default("student") // 'admin' | 'student'
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  role                 String   @default("student") // 'admin' | 'student'
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
   // Relations
   examsCreated    Exam[]           @relation("ExamCreator")
@@ -55,6 +55,7 @@ model Question {
   questionText   String   @map("question_text")
   questionNumber Int      @map("question_number")
   difficulty     String   @default("medium") // 'easy' | 'medium' | 'hard'
+  answerExplanation String? @map("answer_explanation")
   createdAt      DateTime @default(now()) @map("created_at")
 
   // Relations

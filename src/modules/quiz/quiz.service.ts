@@ -1,6 +1,7 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubmissionData } from '../../types';
+import { UpdateQuestionDto } from './dto/update-question.dto';
 
 @Injectable()
 export class QuizService {
@@ -9,17 +10,22 @@ export class QuizService {
   /**
    * Get all questions for an exam
    */
-  async getExamQuestions(examId: number) {
+  async getExamQuestions(examId: number, includeCorrect = false) {
     const questions = await this.prisma.question.findMany({
       where: { examId },
-      include: {
+      select: {
+        id: true,
+        questionText: true,
+        questionNumber: true,
+        difficulty: true,
+        answerExplanation: true,
         options: {
           orderBy: { optionNumber: 'asc' },
           select: {
             id: true,
             optionText: true,
             optionNumber: true,
-            // Don't expose isCorrect to students
+            isCorrect: true,
           },
         },
       },
@@ -31,10 +37,12 @@ export class QuizService {
       questionText: q.questionText,
       questionNumber: q.questionNumber,
       difficulty: q.difficulty,
+      answerExplanation: q.answerExplanation,
       options: q.options.map(opt => ({
         id: opt.id,
         text: opt.optionText,
         number: opt.optionNumber,
+        isCorrect: includeCorrect ? opt.isCorrect : undefined,
       })),
     }));
   }
@@ -109,7 +117,81 @@ export class QuizService {
       total: totalQuestions,
     };
   }
+
+  async deleteQuestion(questionId: number) {
+    // Ensure question exists
+    const question = await this.prisma.question.findUnique({
+      where: { id: questionId },
+    });
+
+    if (!question) {
+      throw new NotFoundException('Question not found');
+    }
+
+    // Remove dependent records
+    await this.prisma.studentResponse.deleteMany({
+      where: { questionId },
+    });
+
+    await this.prisma.questionOption.deleteMany({
+      where: { questionId },
+    });
+
+    await this.prisma.question.delete({
+      where: { id: questionId },
+    });
+
+    return { success: true };
+  }
+
+  async updateQuestion(questionId: number, data: UpdateQuestionDto) {
+    const question = await this.prisma.question.findUnique({
+      where: { id: questionId },
+      include: {
+        options: true,
+      },
+    });
+
+    if (!question) {
+      throw new NotFoundException('Question not found');
+    }
+
+    // Ensure at least one correct option
+    if (!data.options.some(opt => opt.isCorrect)) {
+      throw new BadRequestException('At least one option must be marked as correct');
+    }
+
+    // Update question
+    await this.prisma.question.update({
+      where: { id: questionId },
+      data: {
+        questionText: data.questionText,
+        difficulty: data.difficulty || question.difficulty,
+        answerExplanation: data.answerExplanation,
+      },
+    });
+
+    // Update options (assumes existing options)
+    for (const option of data.options) {
+      await this.prisma.questionOption.update({
+        where: { id: option.id },
+        data: {
+          optionText: option.text,
+          isCorrect: option.isCorrect,
+        },
+      });
+    }
+
+    return { success: true };
+  }
 }
+
+
+
+
+
+
+
 
 
 

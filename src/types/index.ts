@@ -20,6 +20,7 @@ export interface Question {
   questionText: string;
   questionNumber: number;
   difficulty: 'easy' | 'medium' | 'hard';
+  answerExplanation: string;
   options: QuestionOption[];
 }
 
@@ -75,6 +76,28 @@ export interface AnalyticsData {
     participants: number;
   };
   totalStudents: number;
+  geographicalData?: Array<{
+    name: string;
+    value: number;
+    percentage: number;
+  }>;
+  socialAnalytics?: {
+    tiktok: {
+      followers: number;
+      engagement: number;
+      reach: number;
+    };
+    telegram: {
+      subscribers: number;
+      activeDaily: number;
+      growth: string;
+    };
+  };
+  ethiopianRegionalData?: Array<{
+    region: string;
+    value: number;
+    percentage: number;
+  }>;
 }
 
 
